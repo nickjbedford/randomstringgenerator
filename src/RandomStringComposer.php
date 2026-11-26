@@ -146,11 +146,11 @@ class RandomStringComposer
             $input .= $requirement->generate();
         }
 
-        if ($remaining = max(0, $length - strlen($input))) {
+        if ($remaining = max(0, $length - mb_strlen($input, 'UTF-8'))) {
             $input .= $this->default->createString($remaining);
         }
 
-        return str_split($input);
+        return mb_str_split($input, 1, 'UTF-8');
     }
 
     /**
@@ -163,7 +163,7 @@ class RandomStringComposer
      */
     public function satisfiesRequirements(string $string, int $minimumLength = 0, bool $strictCounting = true): bool
     {
-        $length = strlen($string);
+        $length = mb_strlen($string, 'UTF-8');
         if ($length < $minimumLength) {
             return false;
         }

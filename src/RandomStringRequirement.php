@@ -51,17 +51,25 @@ class RandomStringRequirement
     }
 
     /**
+     * Determines whether a single character (UTF-8 code point) is part of the requirement's alphabet.
+     * @param string $character
+     * @return bool
+     */
+    public function contains(string $character): bool
+    {
+        return $this->generator->contains($character);
+    }
+
+    /**
      * Determines the number of characters found in the requirement's alphabet.
-     * @param string $string
+     * @param string $string A UTF-8 string.
      * @return int
      */
     public function matchedCount(string $string): int
     {
         $count = 0;
-        $length = strlen($string);
-        $alphabet = $this->generator->alphabet();
-        for ($i = 0; $i < $length; $i++) {
-            if (in_array($string[$i], $alphabet, true)) {
+        foreach (mb_str_split($string, 1, 'UTF-8') as $character) {
+            if ($this->generator->contains($character)) {
                 $count++;
             }
         }

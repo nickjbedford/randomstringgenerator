@@ -125,4 +125,24 @@ class ComposerTests extends TestCase
             $this->assertFalse($composer->satisfiesRequirements($item, 10));
         }
     }
+
+    public function testComposerSupportsUnicodeAlphabets()
+    {
+        $emoji = '😀🎉🚀🌈';
+        $accented = 'äöüéèñ';
+
+        for ($i = 0; $i < 200; $i++) {
+            $composer = new RandomStringComposer($accented);
+            $composer->addRequirement(3, $emoji);
+            $composer->requireDigits(2);
+
+            $length = random_int(10, 20);
+            $string = $composer->createString($length);
+
+            $this->assertTrue(mb_check_encoding($string, 'UTF-8'));
+            $this->assertSame($length, mb_strlen($string, 'UTF-8'));
+            $this->assertSame(3, new RandomStringRequirement(3, $emoji)->matchedCount($string));
+            $this->assertTrue($composer->satisfiesRequirements($string, $length));
+        }
+    }
 }
