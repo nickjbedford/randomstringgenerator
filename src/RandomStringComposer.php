@@ -21,11 +21,12 @@ class RandomStringComposer
 
     /**
      * Initialises the composer with a default alphabet (defaults to letter characters only).
-     * @param string|null $defaultAlphabet
+     * @param string|null $defaultAlphabet The alphabet used to fill the rest of the string. Null uses letters.
+     * @throws InvalidArgumentException If the alphabet is empty or not valid UTF-8.
      */
     public function __construct(?string $defaultAlphabet = RandomStringGenerator::ALPHABET_LETTERS)
     {
-        $this->default = new RandomStringGenerator($defaultAlphabet);
+        $this->default = new RandomStringGenerator($defaultAlphabet ?? RandomStringGenerator::ALPHABET_LETTERS);
     }
 
     /**
@@ -56,7 +57,7 @@ class RandomStringComposer
     }
 
     /**
-     * Requires the specicifed count of digit characters in generated strings.
+     * Requires the specified count of digit characters in generated strings.
      * @param int $maximumCount The number of characters to include from this alphabet. If $minimumCount is
      * specified, this will specify the maximum number of characters to include.
      * @param int|null $minimumCount Optional. A minimum number of characters to include.
@@ -68,7 +69,7 @@ class RandomStringComposer
     }
 
     /**
-     * Requires the specicifed count of punctuation characters in generated strings.
+     * Requires the specified count of punctuation characters in generated strings.
      * @param int $maximumCount The number of characters to include from this alphabet. If $minimumCount is
      * specified, this will specify the maximum number of characters to include.
      * @param int|null $minimumCount Optional. A minimum number of characters to include.
@@ -80,7 +81,7 @@ class RandomStringComposer
     }
 
     /**
-     * Requires the specicifed count of letter characters in generated strings.
+     * Requires the specified count of letter characters in generated strings.
      * @param int $maximumCount The number of characters to include from this alphabet. If $minimumCount is
      * specified, this will specify the maximum number of characters to include.
      * @param int|null $minimumCount Optional. A minimum number of characters to include.
@@ -92,7 +93,7 @@ class RandomStringComposer
     }
 
     /**
-     * Requires the specicifed count of lowercase letter characters in generated strings.
+     * Requires the specified count of lowercase letter characters in generated strings.
      * @param int $maximumCount The number of characters to include from this alphabet. If $minimumCount is
      * specified, this will specify the maximum number of characters to include.
      * @param int|null $minimumCount Optional. A minimum number of characters to include.
@@ -104,7 +105,7 @@ class RandomStringComposer
     }
 
     /**
-     * Requires the specicifed count of uppercase letter characters in generated strings.
+     * Requires the specified count of uppercase letter characters in generated strings.
      * @param int $maximumCount The number of characters to include from this alphabet. If $minimumCount is
      * specified, this will specify the maximum number of characters to include.
      * @param int|null $minimumCount Optional. A minimum number of characters to include.
@@ -117,13 +118,14 @@ class RandomStringComposer
 
     /**
      * Creates a new string based on the specified requirements.
-     * @param int $length The length of the generated string, in characters.
+     * @param int $length The length of the generated string, in characters. Negative lengths are treated as 0.
      * @return string
      * @throws InvalidArgumentException If the sum of the requirements' maximum counts exceeds $length.
      * @throws Exception If it was not possible to gather sufficient entropy.
      */
     public function createString(int $length = 16): string
     {
+        $length = max(0, $length);
         $required = $this->maximumRequiredLength();
         if ($required > $length) {
             throw new InvalidArgumentException(sprintf(
@@ -179,7 +181,7 @@ class RandomStringComposer
     }
 
     /**
-     * Determines if a string value satisifies the composer's requirements.
+     * Determines if a string value satisfies the composer's requirements.
      *
      * A string satisfies the requirements when it is valid UTF-8, meets the minimum length, every
      * character belongs to the default alphabet or at least one requirement's alphabet, and each

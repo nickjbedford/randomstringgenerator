@@ -60,13 +60,16 @@ class RandomStringGenerator
 
     /**
      * The alphabet used by the generator.
-     * @throws InvalidArgumentException When set to a string that is not valid UTF-8.
+     * @throws InvalidArgumentException When set to an empty string or a string that is not valid UTF-8.
      */
     public private(set) string $alphabetString = '' {
         get {
             return $this->alphabetString;
         }
         set {
+            if ($value === '') {
+                throw new InvalidArgumentException('The alphabet must not be empty.');
+            }
             if (!mb_check_encoding($value, 'UTF-8')) {
                 throw new InvalidArgumentException('The alphabet must be a valid UTF-8 string.');
             }
@@ -78,12 +81,12 @@ class RandomStringGenerator
 
     /**
      * Initialises a new random string generator.
-     * @param string|null $alphabet The alphabet to use in string or string array form. Defaults to alphanumeric.
-     * @throws InvalidArgumentException If the alphabet is not valid UTF-8.
+     * @param string|null $alphabet The alphabet to use. Null uses the alphanumeric alphabet.
+     * @throws InvalidArgumentException If the alphabet is empty or not valid UTF-8.
      */
     public function __construct(?string $alphabet = self::ALPHABET_ALPHANUMERIC)
     {
-        $this->alphabet(!empty($alphabet) ? $alphabet : self::ALPHABET_ALPHANUMERIC);
+        $this->alphabetString = $alphabet ?? self::ALPHABET_ALPHANUMERIC;
     }
 
     /**
@@ -125,13 +128,13 @@ class RandomStringGenerator
     /**
      * Gets and optionally sets the random string alphabet to use.
      *
-     * @param string|null $alphabet The new alphabet to use, in string or string array form.
+     * @param string|null $alphabet The new alphabet to use, or null to leave it unchanged.
      * @return string[] The alphabet used by the random string generator, as a list of UTF-8 characters.
-     * @throws InvalidArgumentException If the alphabet is not valid UTF-8.
+     * @throws InvalidArgumentException If the alphabet is empty or not valid UTF-8.
      */
     public function alphabet(?string $alphabet = null): array
     {
-        if (!empty($alphabet)) {
+        if ($alphabet !== null) {
             $this->alphabetString = $alphabet;
         }
         return $this->alphabet;
@@ -194,13 +197,49 @@ class RandomStringGenerator
     }
 
     /**
-     * Determines the theoretical number of bits of entropy in a random string for a specified length.
+     * Determines the nominal number of bits of entropy in a random string for a specified length,
+     * based on the alphabet's length (log2 of the number of characters, per character).
+     *
+     * This is a guide only. Repeated characters in the alphabet are counted as distinct, so it
+     * overstates the entropy of such alphabets. To measure a specific string, see
+     * calculateMinimumEntropyBits().
      *
      * @param int $length The length of the random string being generated.
      * @return float
      */
     public function calculateEntropyBits(int $length = 16): float
     {
-        return (log(count($this->alphabet)) / log(2)) * $length;
+        return log(count($this->alphabet), 2) * $length;
+    }
+
+    /**
+     * Determines the number of bits of entropy in a sample string, based solely on the frequency
+     * of its own characters (Shannon entropy per character, multiplied by its length in characters).
+     *
+     * The generator's alphabet is not used. A string of one repeated character has 0 bits, and a
+     * string of n distinct characters has log2(n) bits per character.
+     *
+     * @param string $sample The UTF-8 string to measure.
+     * @return float
+     * @throws InvalidArgumentException If the sample is not valid UTF-8.
+     */
+    public static function calculateMinimumEntropyBits(string $sample): float
+    {
+        if (!mb_check_encoding($sample, 'UTF-8')) {
+            throw new InvalidArgumentException('The sample must be a valid UTF-8 string.');
+        }
+
+        $characters = mb_str_split($sample, 1, 'UTF-8');
+        $length = count($characters);
+        if ($length === 0) {
+            return 0.0;
+        }
+
+        $bitsPerCharacter = 0.0;
+        foreach (array_count_values($characters) as $occurrences) {
+            $probability = $occurrences / $length;
+            $bitsPerCharacter -= $probability * log($probability, 2);
+        }
+        return $bitsPerCharacter * $length;
     }
 }

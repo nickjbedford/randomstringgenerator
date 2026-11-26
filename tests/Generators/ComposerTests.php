@@ -223,6 +223,132 @@ class ComposerTests extends TestCase
         compose_random_string(3, 2, 2);
     }
 
+    public function testEmptyAlphabetsAreRejected()
+    {
+        $factories = [
+            'composer default' => fn() => new RandomStringComposer(''),
+            'requirement' => fn() => new RandomStringRequirement(1, ''),
+            'addRequirement' => fn() => new RandomStringComposer()->addRequirement(1, ''),
+        ];
+
+        foreach ($factories as $name => $factory) {
+            try {
+                $factory();
+                $this->fail("Expected InvalidArgumentException for $name");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testZeroAlphabetIsNotTreatedAsEmpty()
+    {
+        $requirement = new RandomStringRequirement(1, '0');
+
+        $this->assertTrue($requirement->contains('0'));
+        $this->assertFalse($requirement->contains('a'));
+
+        $composer = new RandomStringComposer('0');
+        $this->assertSame('0000', $composer->createString(4));
+    }
+
+    public function testNullDefaultAlphabetUsesLetters()
+    {
+        $composer = new RandomStringComposer(null);
+
+        $this->assertMatchesRegularExpression('/^[a-zA-Z]{32}$/', $composer->createString(32));
+        $this->assertFalse($composer->satisfiesRequirements('abc5'));
+    }
+
+    public function testComposerWithoutRequirementsUsesDefaultAlphabet()
+    {
+        $composer = new RandomStringComposer(RandomStringGenerator::ALPHABET_HEX_UPPER);
+
+        $this->assertSame(0, $composer->maximumRequiredLength());
+        $string = $composer->createString(20);
+        $this->assertMatchesRegularExpression('/^[0-9A-F]{20}$/', $string);
+        $this->assertTrue($composer->satisfiesRequirements($string, 20));
+        $this->assertSame(16, strlen($composer->createString()));
+    }
+
+    public function testNonPositiveLengths()
+    {
+        $composer = new RandomStringComposer();
+        $this->assertSame('', $composer->createString(0));
+        $this->assertSame('', $composer->createString(-5));
+
+        $composer->requireDigits();
+        $this->expectException(InvalidArgumentException::class);
+        $composer->createString(-5);
+    }
+
+    public function testZeroCountRequirementsAreIgnored()
+    {
+        $composer = new RandomStringComposer();
+        $composer->requireDigits(0)->requirePunctuation(-1)->addRequirement(0, 'xyz');
+
+        $this->assertSame(0, $composer->maximumRequiredLength());
+        $this->assertMatchesRegularExpression('/^[a-zA-Z]{16}$/', $composer->createString());
+    }
+
+    public function testRequireUppercaseAndLowercaseLetters()
+    {
+        $composer = new RandomStringComposer(RandomStringGenerator::ALPHABET_DIGITS);
+        $composer->requireUppercaseLetters(3)->requireLowercaseLetters(2);
+
+        for ($i = 0; $i < 100; $i++) {
+            $string = $composer->createString(10);
+
+            $this->assertSame(3, preg_match_all('/[A-Z]/', $string));
+            $this->assertSame(2, preg_match_all('/[a-z]/', $string));
+            $this->assertSame(5, preg_match_all('/[0-9]/', $string));
+            $this->assertTrue($composer->satisfiesRequirements($string, 10));
+        }
+    }
+
+    public function testRequirementCountsAreClamped()
+    {
+        $belowOne = new RandomStringRequirement(0, RandomStringGenerator::ALPHABET_DIGITS);
+        $this->assertSame(1, $belowOne->maximumCount());
+        $this->assertSame(1, $belowOne->minimumCount());
+
+        $minimumAboveMaximum = new RandomStringRequirement(3, RandomStringGenerator::ALPHABET_DIGITS, 5);
+        $this->assertSame(3, $minimumAboveMaximum->maximumCount());
+        $this->assertSame(3, $minimumAboveMaximum->minimumCount());
+
+        $negativeMinimum = new RandomStringRequirement(3, RandomStringGenerator::ALPHABET_DIGITS, -2);
+        $this->assertSame(0, $negativeMinimum->minimumCount());
+
+        $defaultMinimum = new RandomStringRequirement(4, RandomStringGenerator::ALPHABET_DIGITS);
+        $this->assertSame(4, $defaultMinimum->minimumCount());
+        $this->assertSame(4, strlen($defaultMinimum->generate()));
+    }
+
+    public function testRequirementGenerateStaysWithinBounds()
+    {
+        $requirement = new RandomStringRequirement(5, RandomStringGenerator::ALPHABET_DIGITS, 2);
+        $lengths = [];
+
+        for ($i = 0; $i < 500; $i++) {
+            $generated = $requirement->generate();
+            $this->assertMatchesRegularExpression('/^[0-9]*$/', $generated);
+            $lengths[strlen($generated)] = true;
+        }
+
+        ksort($lengths);
+        $this->assertSame([2, 3, 4, 5], array_keys($lengths));
+    }
+
+    public function testStringShorterThanMinimumLengthIsNotSatisfied()
+    {
+        $composer = new RandomStringComposer();
+        $composer->requireDigits(1);
+
+        $this->assertTrue($composer->satisfiesRequirements('abc1', 4));
+        $this->assertFalse($composer->satisfiesRequirements('abc1', 5));
+        $this->assertFalse($composer->satisfiesRequirements('abcd', 4), 'missing required digit');
+    }
+
     public function testInvalidUtf8IsNotSatisfied()
     {
         $composer = new RandomStringComposer();

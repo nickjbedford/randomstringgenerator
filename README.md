@@ -32,7 +32,7 @@ $key = $generator->createString();
 // string(16) "cb2c2a33c2c3a23b"
 ```
 
-This is then converted to an array of characters internally. This array can be retrieved using the `$generator->alphabet()` function with no argument.
+This is then converted to an array of characters internally. This array can be retrieved using the `$generator->alphabet()` function with no argument. An empty alphabet throws an `InvalidArgumentException`; passing `null` uses the default alphabet.
 
 For one-off strings, the static `generate()` method (or the `generate_random_string()` helper) takes the length and alphabet directly:
 
@@ -54,6 +54,19 @@ $key = $generator->createString(8);
 ```
 
 An alphabet that is not valid UTF-8 throws an `InvalidArgumentException`. Characters made of several code points (such as some emoji sequences or letters with separate combining accents) are split into their individual code points.
+
+## Entropy
+
+`calculateEntropyBits($length)` gives a nominal guide based on the alphabet's length (log₂ of the number of characters, per character). It counts repeated alphabet characters as distinct.
+
+To measure a specific string, `calculateMinimumEntropyBits($sample)` uses only the sample's own character frequencies (Shannon entropy per character, multiplied by its length). The generator's alphabet is not used.
+
+```php
+$generator = new RandomStringGenerator(RandomStringGenerator::ALPHABET_HEX_LOWER);
+$generator->calculateEntropyBits(4);                         // 16.0
+RandomStringGenerator::calculateMinimumEntropyBits('abcd'); // 8.0
+RandomStringGenerator::calculateMinimumEntropyBits('aaaa'); // 0.0
+```
 
 ## Composing strings with requirements
 

@@ -9,4 +9,9 @@
       <directory suffix="Tests.php">./tests/Generators</directory>
     </testsuite>
   </testsuites>
+  <source>
+    <include>
+      <directory suffix=".php">./src</directory>
+    </include>
+  </source>
 </phpunit>
