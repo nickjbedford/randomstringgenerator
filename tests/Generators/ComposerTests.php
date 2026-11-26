@@ -145,4 +145,50 @@ class ComposerTests extends TestCase
             $this->assertTrue($composer->satisfiesRequirements($string, $length));
         }
     }
+
+    public function testOverlappingDefaultAlphabetSatisfiesOwnOutput()
+    {
+        // Previously every generated string was rejected because default-alphabet matches
+        // were counted across the whole string, including the required digits.
+        $composer = new RandomStringComposer(RandomStringGenerator::ALPHABET_ALPHANUMERIC);
+        $composer->requireDigits(2);
+
+        for ($i = 0; $i < 1000; $i++) {
+            $string = $composer->createString(16);
+            $this->assertTrue($composer->satisfiesRequirements($string, 16, false));
+        }
+    }
+
+    public function testOverlappingRequirementsRejectCharactersOutsideAllAlphabets()
+    {
+        // Previously double counting drove the remaining length negative, which skipped the
+        // final character check and accepted disallowed characters.
+        $composer = new RandomStringComposer(RandomStringGenerator::ALPHABET_DIGITS);
+        $composer->requireLetters(10, 0);
+        $composer->requireLowercaseLetters(10, 0);
+
+        $this->assertFalse($composer->satisfiesRequirements("abc\x00\n<", 0, false));
+        $this->assertFalse($composer->satisfiesRequirements('abc def', 0, false));
+        $this->assertTrue($composer->satisfiesRequirements('abcDEF123', 0, false));
+    }
+
+    public function testOverlappingRequirementsStillEnforceCounts()
+    {
+        $composer = new RandomStringComposer(RandomStringGenerator::ALPHABET_DIGITS);
+        $composer->requireLetters(4, 2);
+        $composer->requireLowercaseLetters(2, 1);
+
+        $this->assertTrue($composer->satisfiesRequirements('aB12345'));
+        $this->assertFalse($composer->satisfiesRequirements('AB12345'), 'missing lowercase minimum');
+        $this->assertFalse($composer->satisfiesRequirements('a1234567'), 'missing letters minimum');
+        $this->assertFalse($composer->satisfiesRequirements('abc1234'), 'too many lowercase (strict)');
+        $this->assertTrue($composer->satisfiesRequirements('abc1234', 0, false));
+    }
+
+    public function testInvalidUtf8IsNotSatisfied()
+    {
+        $composer = new RandomStringComposer();
+
+        $this->assertFalse($composer->satisfiesRequirements("abc\xC3\x28", 0, false));
+    }
 }

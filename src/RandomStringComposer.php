@@ -155,36 +155,55 @@ class RandomStringComposer
 
     /**
      * Determines if a string value satisifies the composer's requirements.
+     *
+     * A string satisfies the requirements when it is valid UTF-8, meets the minimum length, every
+     * character belongs to the default alphabet or at least one requirement's alphabet, and each
+     * requirement's character count is within its bounds.
+     *
+     * Note that when a requirement's alphabet overlaps the default alphabet, characters drawn from
+     * the default alphabet also count towards that requirement, so generated strings may exceed the
+     * requirement's maximum. Use $strictCounting = false for such configurations.
+     *
      * @param string $string The string to test.
-     * @param int $minimumLength Specifies the minimum length required.
+     * @param int $minimumLength Specifies the minimum length required, in characters.
      * @param bool $strictCounting Whether to require that no more than the maximum count of characters
      * from each requirement is included.
      * @return bool
      */
     public function satisfiesRequirements(string $string, int $minimumLength = 0, bool $strictCounting = true): bool
     {
-        $length = mb_strlen($string, 'UTF-8');
-        if ($length < $minimumLength) {
+        if (!mb_check_encoding($string, 'UTF-8')) {
             return false;
         }
 
-        foreach ($this->requirements as $requirement) {
-            $count = $requirement->matchedCount($string);
-
-            if ($count < $requirement->minimumCount()) {
-                return false;
-            }
-
-            if ($strictCounting && $count > $requirement->maximumCount()) {
-                return false;
-            }
-
-            $length -= $count;
+        $characters = mb_str_split($string, 1, 'UTF-8');
+        if (count($characters) < $minimumLength) {
+            return false;
         }
 
-        if ($length > 0) {
-            $default = new RandomStringRequirement($length, $this->default->alphabetString);
-            return $default->matchedCount($string) == $length;
+        $counts = array_fill(0, count($this->requirements), 0);
+        foreach ($characters as $character) {
+            $allowed = $this->default->contains($character);
+            foreach ($this->requirements as $index => $requirement) {
+                if ($requirement->contains($character)) {
+                    $counts[$index]++;
+                    $allowed = true;
+                }
+            }
+
+            if (!$allowed) {
+                return false;
+            }
+        }
+
+        foreach ($this->requirements as $index => $requirement) {
+            if ($counts[$index] < $requirement->minimumCount()) {
+                return false;
+            }
+
+            if ($strictCounting && $counts[$index] > $requirement->maximumCount()) {
+                return false;
+            }
         }
         return true;
     }
