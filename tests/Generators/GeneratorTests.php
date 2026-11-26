@@ -32,4 +32,29 @@ class GeneratorTests extends TestCase
             }
         }
     }
+
+    /**
+     * Chi-squared goodness-of-fit test against a uniform distribution. The printable ASCII
+     * alphabet (95 characters) previously produced a statistic of roughly 5,500 for this sample
+     * size due to modulo bias; a uniform generator averages ~94 (df = 94). The threshold of 200
+     * corresponds to a false-failure probability well below one in a million.
+     */
+    public function testCharacterDistributionIsUniform()
+    {
+        $alphabet = RandomStringGenerator::ALPHABET_ASCII;
+        $alphabetLength = strlen($alphabet);
+        $expectedPerCharacter = 2000;
+        $sampleSize = $alphabetLength * $expectedPerCharacter;
+
+        $string = new RandomStringGenerator($alphabet)->createString($sampleSize);
+        $counts = count_chars($string, 1);
+
+        $chiSquared = 0.0;
+        foreach (str_split($alphabet) as $character) {
+            $observed = $counts[ord($character)] ?? 0;
+            $chiSquared += ($observed - $expectedPerCharacter) ** 2 / $expectedPerCharacter;
+        }
+
+        $this->assertLessThan(200, $chiSquared);
+    }
 }

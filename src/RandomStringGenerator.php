@@ -141,12 +141,13 @@ class RandomStringGenerator
             return '';
         }
 
-        $alphabetLength = count($this->alphabet);
-        $bytes = random_bytes($length);
+        // random_int() draws uniformly from the CSPRNG without modulo bias,
+        // so every character in the alphabet is equally likely.
+        $maxIndex = count($this->alphabet) - 1;
 
         $string = '';
         for ($i = 0; $i < $length; $i++) {
-            $string .= $this->alphabet[ord($bytes[$i]) % $alphabetLength];
+            $string .= $this->alphabet[random_int(0, $maxIndex)];
         }
         return $string;
     }
