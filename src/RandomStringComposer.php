@@ -5,6 +5,7 @@
 namespace Generators;
 
 use Exception;
+use InvalidArgumentException;
 
 /**
  * Provides methods to generate cryptographically strong random strings based
@@ -116,12 +117,22 @@ class RandomStringComposer
 
     /**
      * Creates a new string based on the specified requirements.
-     * @param int $length The length of the generated string.
+     * @param int $length The length of the generated string, in characters.
      * @return string
-     * @throws Exception
+     * @throws InvalidArgumentException If the sum of the requirements' maximum counts exceeds $length.
+     * @throws Exception If it was not possible to gather sufficient entropy.
      */
     public function createString(int $length = 16): string
     {
+        $required = $this->maximumRequiredLength();
+        if ($required > $length) {
+            throw new InvalidArgumentException(sprintf(
+                'The requirements may include up to %d characters, which exceeds the requested length of %d.',
+                $required,
+                $length
+            ));
+        }
+
         $input = $this->generateInputCharacterSet($length);
 
         $string = '';
@@ -131,6 +142,20 @@ class RandomStringComposer
             array_splice($input, $i, 1);
         }
         return $string;
+    }
+
+    /**
+     * Gets the maximum number of characters the requirements can contribute to a generated string.
+     * Strings passed to createString() must be at least this long.
+     * @return int
+     */
+    public function maximumRequiredLength(): int
+    {
+        $total = 0;
+        foreach ($this->requirements as $requirement) {
+            $total += $requirement->maximumCount();
+        }
+        return $total;
     }
 
     /**

@@ -32,7 +32,8 @@ if (!function_exists('compose_random_string')) {
      * @param int $punctuation The number of punctuation marks to require.
      * @param RandomStringComposer|null $composer An optional variable to receive the created random string composer.
      * @return string
-     * @throws Exception
+     * @throws InvalidArgumentException If $digits + $punctuation exceeds $length.
+     * @throws Exception If it was not possible to gather sufficient entropy.
      */
     function compose_random_string(
         int $length = 16,

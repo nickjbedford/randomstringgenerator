@@ -5,6 +5,7 @@
 namespace Generators;
 
 use Exception;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -183,6 +184,43 @@ class ComposerTests extends TestCase
         $this->assertFalse($composer->satisfiesRequirements('a1234567'), 'missing letters minimum');
         $this->assertFalse($composer->satisfiesRequirements('abc1234'), 'too many lowercase (strict)');
         $this->assertTrue($composer->satisfiesRequirements('abc1234', 0, false));
+    }
+
+    public function testCreateStringThrowsWhenRequirementsExceedLength()
+    {
+        $composer = new RandomStringComposer();
+        $composer->requireDigits(10)->requirePunctuation(10);
+
+        $this->assertSame(20, $composer->maximumRequiredLength());
+        $this->expectException(InvalidArgumentException::class);
+        $composer->createString(8);
+    }
+
+    public function testCreateStringThrowsWhenOptionalRequirementMaximumsExceedLength()
+    {
+        // Maximums are used (not minimums) so the outcome does not depend on random draws.
+        $composer = new RandomStringComposer();
+        $composer->requireDigits(5, 0)->requirePunctuation(5, 0);
+
+        $this->expectException(InvalidArgumentException::class);
+        $composer->createString(9);
+    }
+
+    public function testCreateStringAllowsRequirementsEqualToLength()
+    {
+        $composer = new RandomStringComposer();
+        $composer->requireDigits(4)->requirePunctuation(4);
+
+        $string = $composer->createString(8);
+
+        $this->assertSame(8, mb_strlen($string));
+        $this->assertTrue($composer->satisfiesRequirements($string, 8));
+    }
+
+    public function testComposeHelperThrowsWhenRequirementsExceedLength()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        compose_random_string(3, 2, 2);
     }
 
     public function testInvalidUtf8IsNotSatisfied()
